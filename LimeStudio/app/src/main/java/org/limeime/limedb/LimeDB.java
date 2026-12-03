@@ -36,6 +36,7 @@ import android.util.SparseArray;
 
 import org.limeime.data.ImConfig;
 import org.limeime.data.Record;
+import org.limeime.array.ArrayCodeTrie;
 import org.limeime.global.LIME;
 import org.limeime.R;
 import org.limeime.data.ChineseSymbol;
@@ -410,6 +411,9 @@ public class LimeDB extends LimeSQLiteOpenHelper {
     private boolean isPhysicalKeyboardPressed = false;
 
     private static ConcurrentHashMap<String, Boolean> blackListCache = null;
+
+    private volatile ArrayCodeTrie arrayCodeTrie;
+    private volatile boolean arrayCodeTrieDirty = true;
 
     private final LIMEPreferenceManager mLIMEPref;
 
@@ -1123,6 +1127,8 @@ public class LimeDB extends LimeSQLiteOpenHelper {
         if (blackListCache != null)
             blackListCache.clear();//Jeremy '12, 6,3 clear black list cache after mapping file updated 
 
+        invalidateArrayCodeTrie();
+
         // Reset cache in SearchServer to ensure consistency
         org.limeime.SearchServer.resetCache(true);
     }
@@ -1254,7 +1260,28 @@ public class LimeDB extends LimeSQLiteOpenHelper {
      * be called after any database modifications that affect search results.
      */
     public void resetCache() {
+        invalidateArrayCodeTrie();
         org.limeime.SearchServer.resetCache(true);
+    }
+
+    public synchronized void invalidateArrayCodeTrie() {
+        arrayCodeTrieDirty = true;
+        arrayCodeTrie = null;
+    }
+
+    /**
+     * Prefix trie for the active {@link LIME#DB_TABLE_ARRAY} table (rebuilt on import / cache reset).
+     */
+    public synchronized ArrayCodeTrie getArrayCodeTrie() {
+        if (!LIME.DB_TABLE_ARRAY.equals(tableName)) {
+            return ArrayCodeTrie.EMPTY;
+        }
+        if (!arrayCodeTrieDirty && arrayCodeTrie != null) {
+            return arrayCodeTrie;
+        }
+        arrayCodeTrie = ArrayCodeTrie.buildFromDatabase(db, LIME.DB_TABLE_ARRAY);
+        arrayCodeTrieDirty = false;
+        return arrayCodeTrie;
     }
 
     /**

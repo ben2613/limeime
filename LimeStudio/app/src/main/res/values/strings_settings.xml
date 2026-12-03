@@ -134,6 +134,8 @@
     <string name="keypress_sound_volume">打字音量</string>
     <string name="similiar_enable_switch">啟用關聯字庫</string>
     <string name="similiar_enable_switch_summary">啟用關聯字庫功能</string>
+    <string name="array_code_correction">行列碼觸控校正（實驗）</string>
+    <string name="array_code_correction_summary">軟體行列鍵盤邊緣點擊時，依觸控位置與字碼表修正組字根碼（預設關閉）。僅適用行列30／arraynum，不影響實體鍵盤與行列10。</string>
     <string name="candidate_switch">滑動選取</string>
     <string name="candidate_switch_summary">滑動選取輸入法建議文字</string>
     <string name="candidate_suggestion">啟動自建關聯字</string>

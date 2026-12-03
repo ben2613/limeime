@@ -337,6 +337,11 @@
             android:summary="@string/similiar_enable_switch_summary"
             android:title="@string/similiar_enable_switch" />
         <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="array_code_correction"
+            android:summary="@string/array_code_correction_summary"
+            android:title="@string/array_code_correction" />
+        <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="candidate_suggestion"
             android:summary="@string/candidate_suggestion_summary"
