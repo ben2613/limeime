@@ -11,6 +11,7 @@ import java.util.List;
 public class ArraySpatialCodeCorrectorTest {
 
     private static final String IMKEYS = "qazwsxedcrfvtgbyhnujmik,ol.p;/";
+    private static final ArrayCorrectionConfig CFG = ArrayCorrectionConfig.defaults();
 
     /** Two adjacent keys in one row: q (left) and w (right), 100×80 px, gap 10. */
     private static List<ArraySpatialCodeCorrector.KeyGeom> qwRow() {
@@ -37,7 +38,7 @@ public class ArraySpatialCodeCorrectorTest {
         ArrayCodeTrie trie = trieWithCodes("qa", "wa", "qs");
         int cx = 50;
         int cy = 120;
-        assertEquals('q', ArraySpatialCodeCorrector.correctWithGeoms('q', cx, cy, "", keys, trie, IMKEYS));
+        assertEquals('q', ArraySpatialCodeCorrector.correctWithGeoms('q', cx, cy, "", keys, trie, IMKEYS, CFG));
     }
 
     @Test
@@ -47,7 +48,7 @@ public class ArraySpatialCodeCorrectorTest {
         ArrayCodeTrie trie = trieWithCodes("hw", "ha");
         int edgeTowardW = 95;
         int y = 120;
-        assertEquals('w', ArraySpatialCodeCorrector.correctWithGeoms('q', edgeTowardW, y, "h", keys, trie, IMKEYS));
+        assertEquals('w', ArraySpatialCodeCorrector.correctWithGeoms('q', edgeTowardW, y, "h", keys, trie, IMKEYS, CFG));
     }
 
     @Test
@@ -55,7 +56,7 @@ public class ArraySpatialCodeCorrectorTest {
         List<ArraySpatialCodeCorrector.KeyGeom> keys = qwRow();
         ArrayCodeTrie trie = trieWithCodes("qa", "wa");
         int slightEdge = 88;
-        assertEquals('q', ArraySpatialCodeCorrector.correctWithGeoms('q', slightEdge, 120, "", keys, trie, IMKEYS));
+        assertEquals('q', ArraySpatialCodeCorrector.correctWithGeoms('q', slightEdge, 120, "", keys, trie, IMKEYS, CFG));
     }
 
     @Test
@@ -63,6 +64,6 @@ public class ArraySpatialCodeCorrectorTest {
         List<ArraySpatialCodeCorrector.KeyGeom> keys = qwRow();
         ArrayCodeTrie trie = trieWithCodes("wa");
         int deepTowardW = 105;
-        assertEquals('w', ArraySpatialCodeCorrector.correctWithGeoms('q', deepTowardW, 120, "", keys, trie, IMKEYS));
+        assertEquals('w', ArraySpatialCodeCorrector.correctWithGeoms('q', deepTowardW, 120, "", keys, trie, IMKEYS, CFG));
     }
 }

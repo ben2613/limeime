@@ -16,15 +16,6 @@ import java.util.Locale;
  */
 public final class ArraySpatialCodeCorrector {
 
-    /** Minimum log-score gap before flipping when both candidates are trie-legal. */
-    static final double BOTH_LEGAL_FLIP_MARGIN = 2.25;
-    /** Minimum log-score gap when primary path is illegal but an alt is legal. */
-    static final double RESCUE_FLIP_MARGIN = 0.85;
-    static final double TRIE_CONTINUE_BONUS = 1.15;
-    static final double TRIE_EXACT_BONUS = 0.55;
-    static final double VERTICAL_PREFERENCE_FACTOR = 1.4;
-    static final double VERTICAL_BAND = 0.28;
-
     public static final class KeyGeom {
         public final int code;
         public final int x;
@@ -53,13 +44,17 @@ public final class ArraySpatialCodeCorrector {
 
     public static int correct(int primaryCode, int touchX, int touchY, String composing,
                               List<LIMEBaseKeyboard.Key> layoutKeys,
-                              ArrayCodeTrie trie, String imkeys) {
+                              ArrayCodeTrie trie, String imkeys, ArrayCorrectionConfig config) {
         List<KeyGeom> geoms = toGeoms(layoutKeys);
-        return correctWithGeoms(primaryCode, touchX, touchY, composing, geoms, trie, imkeys);
+        return correctWithGeoms(primaryCode, touchX, touchY, composing, geoms, trie, imkeys, config);
     }
 
     static int correctWithGeoms(int primaryCode, int touchX, int touchY, String composing,
-                                List<KeyGeom> layoutKeys, ArrayCodeTrie trie, String imkeys) {
+                                List<KeyGeom> layoutKeys, ArrayCodeTrie trie, String imkeys,
+                                ArrayCorrectionConfig config) {
+        if (config == null) {
+            config = ArrayCorrectionConfig.defaults();
+        }
         if (layoutKeys == null || layoutKeys.isEmpty() || trie == null) {
             return primaryCode;
         }
@@ -73,14 +68,14 @@ public final class ArraySpatialCodeCorrector {
         }
 
         Candidate best = scoreCandidate(primaryKey, primaryCode, touchX, touchY, composing, trie,
-                primaryKey, true);
+                primaryKey, true, config);
         Candidate primaryCand = best;
 
         for (KeyGeom key : layoutKeys) {
             if (key == null || key.code == primaryCode) continue;
             if (!isComposingRoot(key.code, imkeys)) continue;
             Candidate c = scoreCandidate(key, key.code, touchX, touchY, composing, trie,
-                    primaryKey, false);
+                    primaryKey, false, config);
             if (c.score > best.score) {
                 best = c;
             }
@@ -95,13 +90,13 @@ public final class ArraySpatialCodeCorrector {
         double margin = best.score - primaryCand.score;
 
         if (primaryLegal && altLegal) {
-            if (margin < BOTH_LEGAL_FLIP_MARGIN) {
+            if (margin < config.bothLegalFlipMargin) {
                 return primaryCode;
             }
         } else if (primaryLegal) {
             return primaryCode;
         } else if (altLegal) {
-            if (margin < RESCUE_FLIP_MARGIN) {
+            if (margin < config.rescueFlipMargin) {
                 return primaryCode;
             }
         } else {
@@ -148,7 +143,8 @@ public final class ArraySpatialCodeCorrector {
 
     private static Candidate scoreCandidate(KeyGeom key, int code, int touchX, int touchY,
                                             String composing, ArrayCodeTrie trie,
-                                            KeyGeom primaryKey, boolean isPrimary) {
+                                            KeyGeom primaryKey, boolean isPrimary,
+                                            ArrayCorrectionConfig config) {
         int cx = key.x + key.width / 2;
         int cy = key.y + key.height / 2;
         int dx = touchX - cx;
@@ -159,15 +155,15 @@ public final class ArraySpatialCodeCorrector {
                 + dy * dy / (2.0 * sigmaY * sigmaY));
 
         if (!isPrimary && primaryKey != null) {
-            spatial *= verticalPreferenceFactor(primaryKey, key, touchX, touchY);
+            spatial *= verticalPreferenceFactor(primaryKey, key, touchX, touchY, config);
         }
 
         String next = codeAfterTap(composing, code);
         double score = spatial;
         if (trie.canContinue(next)) {
-            score += TRIE_CONTINUE_BONUS;
+            score += config.trieContinueBonus;
             if (trie.hasExact(next)) {
-                score += TRIE_EXACT_BONUS;
+                score += config.trieExactBonus;
             }
         }
         return new Candidate(code, score);
@@ -177,7 +173,8 @@ public final class ArraySpatialCodeCorrector {
      * When touch Y is in the top/bottom band of the pressed key, prefer same-column neighbors
      * above/below (in-key q/a/z tiers without inventing new codes).
      */
-    static double verticalPreferenceFactor(KeyGeom primary, KeyGeom candidate, int touchX, int touchY) {
+    static double verticalPreferenceFactor(KeyGeom primary, KeyGeom candidate, int touchX, int touchY,
+                                           ArrayCorrectionConfig config) {
         if (primary.height <= 0) return 1.0;
         double relY = (touchY - primary.y) / (double) primary.height;
         int primaryCx = primary.x + primary.width / 2;
@@ -188,11 +185,12 @@ public final class ArraySpatialCodeCorrector {
         }
         int primaryCy = primary.y + primary.height / 2;
         int candCy = candidate.y + candidate.height / 2;
-        if (relY < VERTICAL_BAND && candCy < primaryCy) {
-            return VERTICAL_PREFERENCE_FACTOR;
+        double band = config.verticalBand;
+        if (relY < band && candCy < primaryCy) {
+            return config.verticalPreferenceFactor;
         }
-        if (relY > (1.0 - VERTICAL_BAND) && candCy > primaryCy) {
-            return VERTICAL_PREFERENCE_FACTOR;
+        if (relY > (1.0 - band) && candCy > primaryCy) {
+            return config.verticalPreferenceFactor;
         }
         return 1.0;
     }

@@ -91,6 +91,7 @@ import org.limeime.data.ImConfig;
 import org.limeime.data.Keyboard;
 import org.limeime.data.Mapping;
 import org.limeime.array.ArrayCodeTrie;
+import org.limeime.array.ArrayCorrectionConfig;
 import org.limeime.array.ArraySpatialCodeCorrector;
 import org.limeime.global.LIME;
 import org.limeime.global.LIMEPreferenceManager;
@@ -5822,8 +5823,9 @@ public class LIMEService extends InputMethodService
         }
         String composing = mComposing == null ? "" : mComposing.toString();
         ArrayCodeTrie trie = SearchSrv.getArrayCodeTrie();
+        ArrayCorrectionConfig config = ArrayCorrectionConfig.from(mLIMEPref);
         return ArraySpatialCodeCorrector.correct(primaryCode, touchX, touchY, composing,
-                mInputView.getKeyboard().getKeys(), trie, imkeys);
+                mInputView.getKeyboard().getKeys(), trie, imkeys, config);
     }
 
     /**
