@@ -90,6 +90,9 @@ import org.limeime.data.ChineseSymbol;
 import org.limeime.data.ImConfig;
 import org.limeime.data.Keyboard;
 import org.limeime.data.Mapping;
+import org.limeime.array.ArrayCodeTrie;
+import org.limeime.array.ArrayCorrectionConfig;
+import org.limeime.array.ArraySpatialCodeCorrector;
 import org.limeime.global.LIME;
 import org.limeime.global.LIMEPreferenceManager;
 import org.limeime.global.LIMEUtilities;
@@ -2425,6 +2428,7 @@ public class LIMEService extends InputMethodService
 
         } else {
 
+            primaryCode = maybeCorrectArraySoftKey(primaryCode, x, y);
             handleCharacter(primaryCode);
 
             // Art 11, 9, 26 Check if need to auto commit composing
@@ -5792,6 +5796,36 @@ public class LIMEService extends InputMethodService
             return true;
         }
 
+    }
+
+    /**
+     * Spatial array soft-keyboard correction: may replace {@code primaryCode} before composing.
+     */
+    private int maybeCorrectArraySoftKey(int primaryCode, int touchX, int touchY) {
+        if (!mLIMEPref.getParameterBoolean("array_code_correction", false)) {
+            return primaryCode;
+        }
+        if (hasPhysicalKeyPressed || (touchX == 0 && touchY == 0)) {
+            return primaryCode;
+        }
+        if (mEnglishOnly || activeIM == null || !LIME.IM_ARRAY.equals(activeIM)) {
+            return primaryCode;
+        }
+        if (currentSoftKeyboard == null || !currentSoftKeyboard.contains("array")) {
+            return primaryCode;
+        }
+        if (mInputView == null || mInputView.getKeyboard() == null || SearchSrv == null) {
+            return primaryCode;
+        }
+        String imkeys = currentImKeys;
+        if (imkeys == null || imkeys.isEmpty()) {
+            return primaryCode;
+        }
+        String composing = mComposing == null ? "" : mComposing.toString();
+        ArrayCodeTrie trie = SearchSrv.getArrayCodeTrie();
+        ArrayCorrectionConfig config = ArrayCorrectionConfig.from(mLIMEPref);
+        return ArraySpatialCodeCorrector.correct(primaryCode, touchX, touchY, composing,
+                mInputView.getKeyboard().getKeys(), trie, imkeys, config);
     }
 
     /**

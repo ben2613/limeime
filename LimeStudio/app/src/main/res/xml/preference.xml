@@ -337,6 +337,55 @@
             android:summary="@string/similiar_enable_switch_summary"
             android:title="@string/similiar_enable_switch" />
         <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="array_code_correction"
+            android:summary="@string/array_code_correction_summary"
+            android:title="@string/array_code_correction" />
+        <ListPreference
+            android:defaultValue="0.28"
+            android:dependency="array_code_correction"
+            android:dialogTitle="@string/array_code_correction_vertical_band"
+            android:entries="@array/array_correction_vertical_band_options"
+            android:entryValues="@array/array_correction_vertical_band_values"
+            android:key="array_code_correction_vertical_band"
+            app:useSimpleSummaryProvider="true"
+            android:layout="@layout/preference_value_chevron"
+            android:summary="@string/array_code_correction_vertical_band_summary"
+            android:title="@string/array_code_correction_vertical_band" />
+        <ListPreference
+            android:defaultValue="1.4"
+            android:dependency="array_code_correction"
+            android:dialogTitle="@string/array_code_correction_vertical_factor"
+            android:entries="@array/array_correction_vertical_factor_options"
+            android:entryValues="@array/array_correction_vertical_factor_values"
+            android:key="array_code_correction_vertical_factor"
+            app:useSimpleSummaryProvider="true"
+            android:layout="@layout/preference_value_chevron"
+            android:summary="@string/array_code_correction_vertical_factor_summary"
+            android:title="@string/array_code_correction_vertical_factor" />
+        <ListPreference
+            android:defaultValue="2.25"
+            android:dependency="array_code_correction"
+            android:dialogTitle="@string/array_code_correction_both_legal_margin"
+            android:entries="@array/array_correction_margin_options"
+            android:entryValues="@array/array_correction_both_legal_margin_values"
+            android:key="array_code_correction_both_legal_margin"
+            app:useSimpleSummaryProvider="true"
+            android:layout="@layout/preference_value_chevron"
+            android:summary="@string/array_code_correction_both_legal_margin_summary"
+            android:title="@string/array_code_correction_both_legal_margin" />
+        <ListPreference
+            android:defaultValue="0.85"
+            android:dependency="array_code_correction"
+            android:dialogTitle="@string/array_code_correction_rescue_margin"
+            android:entries="@array/array_correction_margin_options"
+            android:entryValues="@array/array_correction_rescue_margin_values"
+            android:key="array_code_correction_rescue_margin"
+            app:useSimpleSummaryProvider="true"
+            android:layout="@layout/preference_value_chevron"
+            android:summary="@string/array_code_correction_rescue_margin_summary"
+            android:title="@string/array_code_correction_rescue_margin" />
+        <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="candidate_suggestion"
             android:summary="@string/candidate_suggestion_summary"

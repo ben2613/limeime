@@ -571,6 +571,31 @@ public class LIMEPreferenceManager {
 		SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(ctx);
 		return Integer.parseInt(sp.getString("similiar_list", "20"));
 	}
+
+	public double getArrayCorrectionVerticalFactor() {
+		return parsePrefDouble("array_code_correction_vertical_factor", 1.4);
+	}
+
+	public double getArrayCorrectionVerticalBand() {
+		return parsePrefDouble("array_code_correction_vertical_band", 0.28);
+	}
+
+	public double getArrayCorrectionBothLegalMargin() {
+		return parsePrefDouble("array_code_correction_both_legal_margin", 2.25);
+	}
+
+	public double getArrayCorrectionRescueMargin() {
+		return parsePrefDouble("array_code_correction_rescue_margin", 0.85);
+	}
+
+	private double parsePrefDouble(String key, double defaultValue) {
+		SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(ctx);
+		try {
+			return Double.parseDouble(sp.getString(key, String.valueOf(defaultValue)));
+		} catch (Exception e) {
+			return defaultValue;
+		}
+	}
 	
 	public float getFontSize(){
 		SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(ctx);

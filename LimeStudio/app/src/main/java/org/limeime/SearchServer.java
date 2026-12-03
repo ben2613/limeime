@@ -39,6 +39,7 @@ import org.limeime.data.Related;
 import org.limeime.global.LIME;
 import org.limeime.global.LIMEPreferenceManager;
 import org.limeime.global.LIMEUtilities;
+import org.limeime.array.ArrayCodeTrie;
 import org.limeime.limedb.LimeDB;
 import org.limeime.ui.LIMESettings;
 
@@ -2552,6 +2553,13 @@ List<Mapping> scorelistSnapshot = null;
             return;
         }
         dbadapter.resetCache();
+    }
+
+    public ArrayCodeTrie getArrayCodeTrie() {
+        if (dbadapter == null) {
+            return ArrayCodeTrie.EMPTY;
+        }
+        return dbadapter.getArrayCodeTrie();
     }
 
     /**

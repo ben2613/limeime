@@ -65,6 +65,11 @@ public final class PreferenceBackupAdapter {
         add("similiar_list", Type.INTEGER_AS_STRING);
         add("han_convert_option", Type.INTEGER_AS_STRING);
         add("similiar_enable", Type.BOOLEAN);
+        add("array_code_correction", Type.BOOLEAN);
+        add("array_code_correction_vertical_band", Type.STRING);
+        add("array_code_correction_vertical_factor", Type.STRING);
+        add("array_code_correction_both_legal_margin", Type.STRING);
+        add("array_code_correction_rescue_margin", Type.STRING);
         add("candidate_suggestion", Type.BOOLEAN);
         add("learn_phrase", Type.BOOLEAN);
         add("learning_switch", Type.BOOLEAN);
