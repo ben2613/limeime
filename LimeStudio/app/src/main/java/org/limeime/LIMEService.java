@@ -100,6 +100,9 @@ import org.limeime.keyboard.LIMEKeyboardBaseView;
 import org.limeime.keyboard.LIMEKeyboardView;
 import org.limeime.keyboard.LIMEMetaKeyKeyListener;
 import org.limeime.limedb.LimeDB;
+import org.limeime.spatial.FuzzyArrayDecodeGate;
+import org.limeime.spatial.GaussianSpatialScorer;
+import org.limeime.spatial.KeyGeometry;
 import org.limeime.ui.LIMEPreference;
 import org.limeime.voice.AndroidSpeechRecognizerAdapter;
 import org.limeime.voice.DictationResultListener;
@@ -360,6 +363,11 @@ public class LIMEService extends InputMethodService
     private List<String> activatedIMShortNameList; //Jeremy '12,4,30 renamed from keyboardShortname
     private List<String> activatedIMList; //Jeremy '12,4,30 renamed from keybaordCodeList
     private String currentSoftKeyboard = "";  //Jeremy '12,4,30 renamed from keybaord_xml;
+
+    // P0/P1: last soft Array tap for spatial+Trie candidate enhancement
+    private final GaussianSpatialScorer mFuzzyScorer = new GaussianSpatialScorer();
+    private List<GaussianSpatialScorer.ScoredCode> mLastFuzzyAlts;
+    private boolean mFuzzyTouchValid;
 
     // To keep key press time
     //private long keyPressTime = 0;
@@ -733,6 +741,7 @@ public class LIMEService extends InputMethodService
             Log.i(TAG, "clearComposing()");
 
         //Log.i(TAG, "===========> clear composing");
+        clearFuzzyTouchState();
 
         try {
             //Jeremy '11,8,14
@@ -2306,6 +2315,13 @@ public class LIMEService extends InputMethodService
         hideLimeToast();
         if (mCandidateView != null) {
             mCandidateView.clearDictationErrorIfShowing();
+        }
+
+        // P0: stash spatial alts only when Array soft fuzzy gate is armed; else clear.
+        if (primaryCode == LIMEBaseKeyboard.KEYCODE_DELETE) {
+            clearFuzzyTouchState();
+        } else {
+            stashFuzzyTouchIfArmed(x, y);
         }
 
         // Modified by Art
@@ -4598,6 +4614,14 @@ public class LIMEService extends InputMethodService
 
             final String finalKeyString = keyString;
             final boolean finalHasPhysicalKeyPressed = hasPhysicalKeyPressed;
+            final boolean finalDoFuzzy = mFuzzyTouchValid
+                    && FuzzyArrayDecodeGate.isArmed(
+                    mLIMEPref != null && mLIMEPref.getFuzzyArrayDecode(),
+                    activeIM, mEnglishOnly, finalHasPhysicalKeyPressed,
+                    currentSoftKeyboard, 1, 1) // coords already validated when stash set
+                    && mLastFuzzyAlts != null && !mLastFuzzyAlts.isEmpty();
+            final List<GaussianSpatialScorer.ScoredCode> finalFuzzyAlts =
+                    finalDoFuzzy ? new ArrayList<>(mLastFuzzyAlts) : null;
             if (queryThread != null && queryThread.isAlive()) queryThread.interrupt();
             queryThread = new Thread() {
 
@@ -4605,7 +4629,15 @@ public class LIMEService extends InputMethodService
 
                     try {
                         if (SearchSrv != null) {
-                            list.addAll(SearchSrv.getMappingByCode(finalKeyString, !finalHasPhysicalKeyPressed, getAllRecords));
+                            List<Mapping> sqlList = SearchSrv.getMappingByCode(
+                                    finalKeyString, !finalHasPhysicalKeyPressed, getAllRecords);
+                            if (sqlList == null) sqlList = new ArrayList<>();
+                            if (finalDoFuzzy) {
+                                list.addAll(SearchSrv.enhanceArrayCandidates(
+                                        finalKeyString, finalFuzzyAlts, sqlList));
+                            } else {
+                                list.addAll(sqlList);
+                            }
                         } else {
                             Log.w(TAG, "SearchSrv is null, skipping getMappingByCode");
                         }
@@ -5931,6 +5963,46 @@ public class LIMEService extends InputMethodService
         return LIME.IM_ARRAY.equals(activeIM)
                 && composing.matches("(?:w|hg)[0-9]*")
                 && code >= '0' && code <= '9';
+    }
+
+    private void clearFuzzyTouchState() {
+        mFuzzyTouchValid = false;
+        mLastFuzzyAlts = null;
+    }
+
+    private void stashFuzzyTouchIfArmed(int x, int y) {
+        clearFuzzyTouchState();
+        if (mLIMEPref == null) return;
+        if (!FuzzyArrayDecodeGate.isArmed(
+                mLIMEPref.getFuzzyArrayDecode(), activeIM, mEnglishOnly,
+                hasPhysicalKeyPressed, currentSoftKeyboard, x, y)) {
+            return;
+        }
+        KeyGeometry geometry = buildKeyGeometryFromInputView();
+        if (geometry == null || geometry.isEmpty()) return;
+        List<GaussianSpatialScorer.ScoredCode> alts = mFuzzyScorer.score(geometry, x, y);
+        if (alts.isEmpty()) return;
+        mLastFuzzyAlts = alts;
+        mFuzzyTouchValid = true;
+    }
+
+    private KeyGeometry buildKeyGeometryFromInputView() {
+        if (mInputView == null || mInputView.getKeyboard() == null) return null;
+        List<LIMEBaseKeyboard.Key> keys = mInputView.getKeyboard().getKeys();
+        if (keys == null || keys.isEmpty()) return null;
+        List<KeyGeometry.KeyInfo> infos = new ArrayList<>();
+        for (LIMEBaseKeyboard.Key key : keys) {
+            if (key == null || key.codes == null || key.codes.length == 0) continue;
+            int c = key.codes[0];
+            if (c <= 32) continue;
+            infos.add(new KeyGeometry.KeyInfo(
+                    Character.toLowerCase((char) c),
+                    key.x + key.width / 2f,
+                    key.y + key.height / 2f,
+                    key.width,
+                    key.height));
+        }
+        return new KeyGeometry(infos);
     }
 
     /**

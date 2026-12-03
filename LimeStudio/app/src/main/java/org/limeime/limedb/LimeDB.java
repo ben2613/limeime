@@ -2193,6 +2193,47 @@ public class LimeDB extends LimeSQLiteOpenHelper {
     }
 
     /**
+     * Rebuilds an {@link org.limeime.trie.ArrayTrie} from the active {@code array} table.
+     * No-op (returns 0) when the active table is not array or the DB is unavailable.
+     *
+     * @param trie target trie (cleared then filled)
+     * @return number of rows inserted
+     */
+    public int fillArrayTrie(org.limeime.trie.ArrayTrie trie) {
+        if (trie == null) return 0;
+        trie.clear();
+        if (!LIME.DB_TABLE_ARRAY.equals(tableName)) return 0;
+        if (checkDBConnection()) return 0;
+        Cursor cursor = null;
+        int count = 0;
+        try {
+            cursor = db.query(tableName,
+                    new String[]{FIELD_CODE, FIELD_WORD, FIELD_SCORE, FIELD_BASESCORE},
+                    FIELD_CODE + " is not null and " + FIELD_WORD + " is not null",
+                    null, null, null, null);
+            if (cursor != null && cursor.moveToFirst()) {
+                do {
+                    String code = getCursorString(cursor, FIELD_CODE);
+                    String word = getCursorString(cursor, FIELD_WORD);
+                    if (code == null || code.isEmpty() || word == null || word.isEmpty()) continue;
+                    trie.insert(code, word,
+                            getCursorInt(cursor, FIELD_SCORE),
+                            getCursorInt(cursor, FIELD_BASESCORE));
+                    count++;
+                } while (cursor.moveToNext());
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "fillArrayTrie() failed", e);
+            trie.clear();
+            return 0;
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+        if (DEBUG) Log.i(TAG, "fillArrayTrie() loaded " + count + " entries");
+        return count;
+    }
+
+    /**
      * Preprocesses and remaps input codes based on keyboard type.
      * 
      * <p>This method handles keyboard-specific code remapping:

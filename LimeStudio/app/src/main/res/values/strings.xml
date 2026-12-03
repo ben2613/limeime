@@ -297,6 +297,8 @@
     <string name="smart_chinese_input">smart_chinese_input</string>
     <string name="preference_smart_chinese_input">開啟中文智慧組詞</string>
     <string name="preference_smart_chinese_input_message">部份輸入法可能會影響中英混打功能</string>
+    <string name="preference_fuzzy_array_decode">行列軟體鍵盤模糊校正</string>
+    <string name="preference_fuzzy_array_decode_summary">依觸控位置微調行列建議（僅軟體鍵盤；預設關閉）</string>
 
     <!-- IM catalog install page -->
     <string name="im_install_action">安裝</string>

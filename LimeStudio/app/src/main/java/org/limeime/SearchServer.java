@@ -151,6 +151,10 @@ public class SearchServer {
      */
     private static ConcurrentHashMap<String, List<String>> coderemapcache = null;
 
+    /** P1: Trie cache of active array table; rebuilt on table switch / initialCache. */
+    private final org.limeime.trie.ArrayTrie arrayTrie = new org.limeime.trie.ArrayTrie();
+    private volatile boolean arrayTrieDirty = true;
+
     private final Context mContext;
 
     // deprecated and using exact match stack to get real code length now. Jerey '15,6,2
@@ -240,6 +244,7 @@ public class SearchServer {
         tablename = table;
         hasNumberMapping = numberMapping;
         hasSymbolMapping = symbolMapping;
+        arrayTrieDirty = true;
 
         //run prefetch on first keys thread to feed the data into cache first for better response on large table.  Jeremy '15, 6,7
         if (cache.get(cacheKey("a")) == null) {  // no cache records present. do prefetch now.  '15,6,7
@@ -1351,11 +1356,51 @@ public class SearchServer {
         emojiCategoryPagesCache = null;
         keynamecache = new ConcurrentHashMap<>(LIME.SEARCHSRV_RESET_CACHE_SIZE);
         coderemapcache = new ConcurrentHashMap<>(LIME.SEARCHSRV_RESET_CACHE_SIZE);
+        arrayTrie.clear();
+        arrayTrieDirty = true;
 
         //  initial exact match stack here
         suggestionLoL = new LinkedList<>();
         bestSuggestionStack = new Stack<>();
 
+    }
+
+    /**
+     * Ensures the Array Trie matches the active table. Loads only for {@code array}.
+     */
+    public void ensureArrayTrieLoaded() {
+        if (!arrayTrieDirty) return;
+        synchronized (arrayTrie) {
+            if (!arrayTrieDirty) return;
+            if (dbadapter == null || !LIME.DB_TABLE_ARRAY.equals(tablename)) {
+                arrayTrie.clear();
+                arrayTrieDirty = false;
+                return;
+            }
+            dbadapter.fillArrayTrie(arrayTrie);
+            arrayTrieDirty = false;
+        }
+    }
+
+    public org.limeime.trie.ArrayTrie getArrayTrie() {
+        ensureArrayTrieLoaded();
+        return arrayTrie;
+    }
+
+    /**
+     * P1: merge SQL candidates with last-key spatial Trie variants. Safe no-op when trie empty.
+     */
+    public List<Mapping> enhanceArrayCandidates(String composing,
+                                                List<org.limeime.spatial.GaussianSpatialScorer.ScoredCode> lastAlts,
+                                                List<Mapping> sqlResults) {
+        ensureArrayTrieLoaded();
+        return org.limeime.ranking.FuzzyArrayCandidateMerger.merge(
+                composing, lastAlts, arrayTrie, sqlResults);
+    }
+
+    /** Mark trie for rebuild after import / DB replace. */
+    public void invalidateArrayTrie() {
+        arrayTrieDirty = true;
     }
 
 
