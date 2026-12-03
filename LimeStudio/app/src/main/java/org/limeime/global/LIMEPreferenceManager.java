@@ -588,6 +588,12 @@ public class LIMEPreferenceManager {
 		SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(ctx);
 		return sp.getBoolean("smart_chinese_input", true);
 	}
+
+	/** P0: Array soft-KB spatial+Trie decode (off by default). */
+	public boolean getFuzzyArrayDecode(){
+		SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(ctx);
+		return sp.getBoolean("fuzzy_array_decode", false);
+	}
 	
 	public boolean getAutoChineseSymbol(){
 
