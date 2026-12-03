@@ -594,6 +594,12 @@ public class LIMEPreferenceManager {
 		SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(ctx);
 		return sp.getBoolean("fuzzy_array_decode", false);
 	}
+
+	/** P1b: in-key vertical ⇡/−/⇣ band boost (requires fuzzy_array_decode). */
+	public boolean getFuzzyArrayVerticalBands(){
+		SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(ctx);
+		return sp.getBoolean("fuzzy_array_vertical_bands", false);
+	}
 	
 	public boolean getAutoChineseSymbol(){
 

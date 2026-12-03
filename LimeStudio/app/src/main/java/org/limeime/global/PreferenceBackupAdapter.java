@@ -59,6 +59,7 @@ public final class PreferenceBackupAdapter {
         add("keypress_sound_volume", Type.STRING);
         add("smart_chinese_input", Type.BOOLEAN);
         add("fuzzy_array_decode", Type.BOOLEAN);
+        add("fuzzy_array_vertical_bands", Type.BOOLEAN);
         add("auto_chinese_symbol", Type.BOOLEAN);
         add("candidate_switch", Type.BOOLEAN);
         add("persistent_language_mode", Type.BOOLEAN);

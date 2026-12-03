@@ -1387,13 +1387,33 @@ public class SearchServer {
         return arrayTrie;
     }
 
+    private final org.limeime.ranking.FuzzyBeamDecoder fuzzyBeamDecoder =
+            new org.limeime.ranking.FuzzyBeamDecoder();
+
     /**
-     * P1: merge SQL candidates with last-key spatial Trie variants. Safe no-op when trie empty.
+     * P1/P2: enhance SQL candidates with spatial Trie variants.
+     * Uses beam (P2) when {@code tapHistory} length matches composing; else last-key merge (P1).
      */
     public List<Mapping> enhanceArrayCandidates(String composing,
                                                 List<org.limeime.spatial.GaussianSpatialScorer.ScoredCode> lastAlts,
                                                 List<Mapping> sqlResults) {
+        return enhanceArrayCandidates(composing, lastAlts, null, sqlResults);
+    }
+
+    public List<Mapping> enhanceArrayCandidates(String composing,
+                                                List<org.limeime.spatial.GaussianSpatialScorer.ScoredCode> lastAlts,
+                                                List<List<org.limeime.spatial.GaussianSpatialScorer.ScoredCode>> tapHistory,
+                                                List<Mapping> sqlResults) {
         ensureArrayTrieLoaded();
+        if (tapHistory != null && composing != null
+                && tapHistory.size() == composing.length() && tapHistory.size() >= 2) {
+            List<org.limeime.ranking.FuzzyBeamDecoder.PathHypothesis> paths =
+                    fuzzyBeamDecoder.decode(tapHistory, arrayTrie);
+            if (!paths.isEmpty()) {
+                return org.limeime.ranking.CandidateRanker.mergeBeam(
+                        composing, paths, arrayTrie, sqlResults);
+            }
+        }
         return org.limeime.ranking.FuzzyArrayCandidateMerger.merge(
                 composing, lastAlts, arrayTrie, sqlResults);
     }

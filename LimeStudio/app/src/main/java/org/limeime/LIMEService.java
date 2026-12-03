@@ -102,6 +102,7 @@ import org.limeime.keyboard.LIMEMetaKeyKeyListener;
 import org.limeime.limedb.LimeDB;
 import org.limeime.spatial.FuzzyArrayDecodeGate;
 import org.limeime.spatial.GaussianSpatialScorer;
+import org.limeime.spatial.InKeyVerticalBandScorer;
 import org.limeime.spatial.KeyGeometry;
 import org.limeime.ui.LIMEPreference;
 import org.limeime.voice.AndroidSpeechRecognizerAdapter;
@@ -364,9 +365,11 @@ public class LIMEService extends InputMethodService
     private List<String> activatedIMList; //Jeremy '12,4,30 renamed from keybaordCodeList
     private String currentSoftKeyboard = "";  //Jeremy '12,4,30 renamed from keybaord_xml;
 
-    // P0/P1: last soft Array tap for spatial+Trie candidate enhancement
+    // P0/P1/P1b/P2: soft Array spatial+Trie (+ optional in-key bands + beam history)
     private final GaussianSpatialScorer mFuzzyScorer = new GaussianSpatialScorer();
+    private final InKeyVerticalBandScorer mFuzzyBandScorer = new InKeyVerticalBandScorer();
     private List<GaussianSpatialScorer.ScoredCode> mLastFuzzyAlts;
+    private final List<List<GaussianSpatialScorer.ScoredCode>> mFuzzyTapHistory = new ArrayList<>();
     private boolean mFuzzyTouchValid;
 
     // To keep key press time
@@ -4622,6 +4625,16 @@ public class LIMEService extends InputMethodService
                     && mLastFuzzyAlts != null && !mLastFuzzyAlts.isEmpty();
             final List<GaussianSpatialScorer.ScoredCode> finalFuzzyAlts =
                     finalDoFuzzy ? new ArrayList<>(mLastFuzzyAlts) : null;
+            final List<List<GaussianSpatialScorer.ScoredCode>> finalTapHistory;
+            if (finalDoFuzzy && mFuzzyTapHistory.size() == finalKeyString.length()
+                    && mFuzzyTapHistory.size() >= 2) {
+                finalTapHistory = new ArrayList<>(mFuzzyTapHistory.size());
+                for (List<GaussianSpatialScorer.ScoredCode> step : mFuzzyTapHistory) {
+                    finalTapHistory.add(new ArrayList<>(step));
+                }
+            } else {
+                finalTapHistory = null;
+            }
             if (queryThread != null && queryThread.isAlive()) queryThread.interrupt();
             queryThread = new Thread() {
 
@@ -4634,7 +4647,7 @@ public class LIMEService extends InputMethodService
                             if (sqlList == null) sqlList = new ArrayList<>();
                             if (finalDoFuzzy) {
                                 list.addAll(SearchSrv.enhanceArrayCandidates(
-                                        finalKeyString, finalFuzzyAlts, sqlList));
+                                        finalKeyString, finalFuzzyAlts, finalTapHistory, sqlList));
                             } else {
                                 list.addAll(sqlList);
                             }
@@ -5324,6 +5337,7 @@ public class LIMEService extends InputMethodService
         InputConnection ic = getCurrentInputConnection();
         if (length > 1) {
             mComposing.delete(length - 1, length);
+            popFuzzyTapHistory();
             if (ic != null && mPredictionOn) ic.setComposingText(mComposing, 1);
             updateCandidates();
         } else if (length == 1) {
@@ -5869,6 +5883,7 @@ public class LIMEService extends InputMethodService
 
             if (acceptsIntoComposing(primaryCode, currentImKeys, hasSymbolMapping, hasNumberMapping, isPhonetic)) {
                 mComposing.append((char) primaryCode);
+                appendFuzzyTapHistoryIfValid();
                 //InputConnection ic=getCurrentInputConnection();
                 if (ic != null && mPredictionOn) ic.setComposingText(mComposing, 1);
                 updateCandidates();
@@ -5883,6 +5898,7 @@ public class LIMEService extends InputMethodService
                 // works under the imkeys-based acceptance. The prefix guard stops it firing on
                 // regular Array30 codes.
                 mComposing.append((char) primaryCode);
+                appendFuzzyTapHistoryIfValid();
                 //InputConnection ic=getCurrentInputConnection();
                 if (ic != null && mPredictionOn) ic.setComposingText(mComposing, 1);
                 updateCandidates();
@@ -5968,10 +5984,36 @@ public class LIMEService extends InputMethodService
     private void clearFuzzyTouchState() {
         mFuzzyTouchValid = false;
         mLastFuzzyAlts = null;
+        mFuzzyTapHistory.clear();
+    }
+
+    private void popFuzzyTapHistory() {
+        if (!mFuzzyTapHistory.isEmpty()) {
+            mFuzzyTapHistory.remove(mFuzzyTapHistory.size() - 1);
+        }
+        if (mFuzzyTapHistory.isEmpty()) {
+            mLastFuzzyAlts = null;
+            mFuzzyTouchValid = false;
+        } else {
+            mLastFuzzyAlts = mFuzzyTapHistory.get(mFuzzyTapHistory.size() - 1);
+            mFuzzyTouchValid = mLastFuzzyAlts != null && !mLastFuzzyAlts.isEmpty();
+        }
+    }
+
+    private void appendFuzzyTapHistoryIfValid() {
+        if (!mFuzzyTouchValid || mLastFuzzyAlts == null || mLastFuzzyAlts.isEmpty()) return;
+        // Keep history aligned with composing length (one alt-list per composed char).
+        while (mFuzzyTapHistory.size() >= mComposing.length()) {
+            if (mFuzzyTapHistory.isEmpty()) break;
+            mFuzzyTapHistory.remove(mFuzzyTapHistory.size() - 1);
+        }
+        mFuzzyTapHistory.add(new ArrayList<>(mLastFuzzyAlts));
     }
 
     private void stashFuzzyTouchIfArmed(int x, int y) {
-        clearFuzzyTouchState();
+        // Do not clear tap history here — only refresh last-tap alts for this key event.
+        mFuzzyTouchValid = false;
+        mLastFuzzyAlts = null;
         if (mLIMEPref == null) return;
         if (!FuzzyArrayDecodeGate.isArmed(
                 mLIMEPref.getFuzzyArrayDecode(), activeIM, mEnglishOnly,
@@ -5981,6 +6023,9 @@ public class LIMEService extends InputMethodService
         KeyGeometry geometry = buildKeyGeometryFromInputView();
         if (geometry == null || geometry.isEmpty()) return;
         List<GaussianSpatialScorer.ScoredCode> alts = mFuzzyScorer.score(geometry, x, y);
+        if (mLIMEPref.getFuzzyArrayVerticalBands()) {
+            alts = mFuzzyBandScorer.score(geometry, x, y, alts);
+        }
         if (alts.isEmpty()) return;
         mLastFuzzyAlts = alts;
         mFuzzyTouchValid = true;

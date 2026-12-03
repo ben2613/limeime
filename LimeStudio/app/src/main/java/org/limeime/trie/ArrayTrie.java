@@ -95,6 +95,11 @@ public final class ArrayTrie {
         return new ArrayList<>(n.exact);
     }
 
+    /** True if {@code code} is a node in the trie (exact or prefix of longer codes). */
+    public synchronized boolean hasPrefix(String code) {
+        return findNode(code) != null;
+    }
+
     /**
      * Exact matches for {@code code}, then up to {@code prefixLimit} entries under the prefix
      * (descendants), for candidate expansion.
